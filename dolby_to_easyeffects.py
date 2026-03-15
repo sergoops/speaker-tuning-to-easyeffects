@@ -257,11 +257,13 @@ def parse_xml(path: Path, endpoint_type="internal_speaker",
         profile = endpoint.find("profile")
 
     # IEQ amount from the selected profile's tuning-cp (or first with IEQ enabled)
+    ieq_enable = False
     ieq_amount = 10
     cp = profile.find("tuning-cp")
     if cp is not None:
         enable = cp.find("ieq-enable")
         if enable is not None and enable.get("value") == "1":
+            ieq_enable = True
             amt = cp.find("ieq-amount")
             if amt is not None:
                 ieq_amount = int(amt.get("value"))
@@ -383,7 +385,7 @@ def parse_xml(path: Path, endpoint_type="internal_speaker",
                 "timbre_preservation": timbre,
             }
 
-    return freqs, curves, ieq_amount, ao_left, ao_right, peq_filters, vol_leveler, dialog_enhancer, surround, mb_comp, regulator
+    return freqs, curves, ieq_enable, ieq_amount, ao_left, ao_right, peq_filters, vol_leveler, dialog_enhancer, surround, mb_comp, regulator
 
 
 # --- FIR generation ---
@@ -1261,14 +1263,14 @@ def main():
         print(f"Endpoint: {args.endpoint} (mode={args.mode})")
         print(f"Profile: {profile_type or '(first)'}")
 
-        freqs, curves, ieq_amount, ao_left, ao_right, peq_filters, vol_leveler, dialog_enhancer, surround, mb_comp, regulator = parse_xml(
+        freqs, curves, ieq_enable, ieq_amount, ao_left, ao_right, peq_filters, vol_leveler, dialog_enhancer, surround, mb_comp, regulator = parse_xml(
             xml_path,
             endpoint_type=args.endpoint,
             operating_mode=args.mode,
             profile_type=profile_type,
         )
 
-        scale = ieq_amount / 10.0
+        scale = ieq_amount / 10.0 if ieq_enable else 0.0
         print(f"ieq-amount: {ieq_amount}/10 (scale: {scale:.2f})")
 
         # Audio-optimizer curves in dB
@@ -1332,11 +1334,16 @@ def main():
             print(f"  timbre-preservation: {regulator.get('timbre_preservation', 0.75):.2f}")
         print()
 
-        ieq_presets = {
-            f"{name_base}-Balanced": "ieq_balanced",
-            f"{name_base}-Detailed": "ieq_detailed",
-            f"{name_base}-Warm": "ieq_warm",
-        }
+        if ieq_enable:
+            ieq_presets = {
+                f"{name_base}-Balanced": "ieq_balanced",
+                f"{name_base}-Detailed": "ieq_detailed",
+                f"{name_base}-Warm": "ieq_warm",
+            }
+        else:
+            ieq_presets = {
+                name_base: "ieq_balanced",
+            }
 
         for preset_name, curve_key in ieq_presets.items():
             if curve_key not in curves:
