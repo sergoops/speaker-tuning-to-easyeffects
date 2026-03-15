@@ -735,6 +735,9 @@ def decode_mbc_time_constant(coeff, block_size=256):
     in Q15 fixed-point format, operating per block (not per sample).
     coeff/32768 = (1 - alpha), where alpha = 1 - exp(-1/(tau * blocks_per_sec)).
     """
+    if coeff <= 1000:
+        return float(coeff) # direct ms
+
     blocks_per_sec = SAMPLE_RATE / block_size
     one_minus_alpha = coeff / 32768.0
     if one_minus_alpha <= 0.0 or one_minus_alpha >= 1.0:
